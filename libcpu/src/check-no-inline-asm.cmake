@@ -22,6 +22,10 @@ endif ()
 # that a callee or a string constant that contains " asm " does not match.
 string(REGEX MATCHALL "\n[^\n\"@]*(call|invoke|callbr) [^\n\"@]*asm [^\n]*" ASM_CALLS "${IR}")
 string(REGEX MATCHALL "\nmodule asm [^\n]*" ASM_MODULE "${IR}")
+
+# FreeBSD's stdlib.h declares a symbol version for qsort_r() with a .symver
+# directive. It generates no code, and KLEE ignores module-level assembly.
+list(FILTER ASM_MODULE EXCLUDE REGEX "module asm \"\\.symver ")
 set(ASM_LINES ${ASM_CALLS} ${ASM_MODULE})
 
 if (ASM_LINES)
