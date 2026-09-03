@@ -22,6 +22,14 @@
 #include "exec-all.h"
 #include "exec-ram.h"
 
+#ifdef __FreeBSD__
+#include <sys/types.h>
+
+#include <libutil.h>
+#include <sys/user.h>
+#include <unistd.h>
+#endif
+
 #define DPRINTF(...)
 
 static const unsigned MEM_REGION_MAX_COUNT = 32;
@@ -31,6 +39,30 @@ static unsigned s_region_count = 0;
 static MemoryRegion s_mmio_region = {.desc = NULL};
 MemoryRegionSection g_mmio_section = {.mr = &s_mmio_region, .readonly = false};
 
+#ifdef __FreeBSD__
+static bool get_memory_access_flags(uint64_t start, uint64_t size, bool *readable, bool *writable) {
+    int count = 0;
+    struct kinfo_vmentry *entries = kinfo_getvmmap(getpid(), &count);
+    if (!entries) {
+        fprintf(stderr, "Could not read the process memory map in %s\n", __FUNCTION__);
+        exit(-1);
+    }
+
+    for (int i = 0; i < count; ++i) {
+        const struct kinfo_vmentry *e = &entries[i];
+        if (start >= e->kve_start && ((start + size) <= e->kve_end)) {
+            *readable = (e->kve_protection & KVME_PROT_READ) != 0;
+            *writable = (e->kve_protection & KVME_PROT_WRITE) != 0;
+            free(entries);
+            return true;
+        }
+    }
+
+    free(entries);
+    fprintf(stderr, "Could not execute %s\n", __FUNCTION__);
+    exit(-1);
+}
+#else
 static bool get_memory_access_flags(uint64_t start, uint64_t size, bool *readable, bool *writable) {
     bool ret = false;
     FILE *fp = fopen("/proc/self/maps", "r");
@@ -64,6 +96,7 @@ end:
     fclose(fp);
     return ret;
 }
+#endif
 
 const MemoryDesc *mem_desc_register(struct kvm_userspace_memory_region *kr) {
     if (!kr->memory_size) {
