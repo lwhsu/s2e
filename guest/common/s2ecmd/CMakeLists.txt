@@ -22,6 +22,10 @@
 # SOFTWARE.
 
 add_executable(s2ecmd s2ecmd.cpp symfile.cpp s2eget.cpp s2eput.cpp common.cpp)
-target_link_libraries(s2ecmd atomic)
+if(NOT ${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD")
+  # FreeBSD has no separate libatomic, the compiler runtime provides the atomics.
+  # Linux and the mingw builds need it.
+  target_link_libraries(s2ecmd atomic)
+endif()
 
 install(TARGETS s2ecmd RUNTIME DESTINATION .)
