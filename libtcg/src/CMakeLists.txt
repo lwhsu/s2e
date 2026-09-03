@@ -74,11 +74,16 @@ foreach(dir ${dirs})
 endforeach()
 separate_arguments(BC_INC_DIRS)
 
+# The bitcode must be produced by LLVM 19 tools. Distributions name them differently
+# (clang-19 on Debian/Ubuntu, clang19 on FreeBSD), so look them up next to the configured compiler.
+get_filename_component(BC_TOOLS_HINT "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(BC_CLANG NAMES clang-19 clang19 clang HINTS ${BC_TOOLS_HINT} REQUIRED)
+
 # Optimized for size, as the rest of the bitcode library (see BC_OPT_FLAGS in
 # libcpu/src/CMakeLists.txt).
 add_custom_target(
     softfloat_bc ALL
-    clang-19 ${CMAKE_CURRENT_SOURCE_DIR}/fpu/softfloat.c -c ${CARGS_LIST} -I${LIBTCG_INCLUDE_DIR} ${BC_INC_DIRS} -Wno-unused-function -Oz -mllvm -inline-threshold=50 -DSYMBEX_LLVM_LIB -march=x86-64 -emit-llvm -o ${CMAKE_CURRENT_BINARY_DIR}/softfloat.bc ${BC_INC_DIRS} -fno-slp-vectorize -fno-tree-vectorize
+    ${BC_CLANG} ${CMAKE_CURRENT_SOURCE_DIR}/fpu/softfloat.c -c ${CARGS_LIST} -I${LIBTCG_INCLUDE_DIR} ${BC_INC_DIRS} -Wno-unused-function -Oz -mllvm -inline-threshold=50 -DSYMBEX_LLVM_LIB -march=x86-64 -emit-llvm -o ${CMAKE_CURRENT_BINARY_DIR}/softfloat.bc ${BC_INC_DIRS} -fno-slp-vectorize -fno-tree-vectorize
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/fpu/softfloat.c
 )
 
@@ -92,8 +97,8 @@ set(TCG_RUNTIME_BC_FLAGS ${TCG_RUNTIME_BC_FLAGS} ${BC_INC_DIRS} -Wno-unused-func
     -mllvm -inline-threshold=50 -DSYMBEX_LLVM_LIB -march=x86-64 -emit-llvm -fno-slp-vectorize -fno-tree-vectorize)
 add_custom_target(
     tcg_runtime_bc ALL
-    clang-19 ${CMAKE_CURRENT_SOURCE_DIR}/tcg-rt/tcg-runtime.c -c ${TCG_RUNTIME_BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/tcg-runtime.bc
-    COMMAND clang-19 ${CMAKE_CURRENT_SOURCE_DIR}/tcg-rt/tcg-runtime-gvec.c -c ${TCG_RUNTIME_BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/tcg-runtime-gvec.bc
+    ${BC_CLANG} ${CMAKE_CURRENT_SOURCE_DIR}/tcg-rt/tcg-runtime.c -c ${TCG_RUNTIME_BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/tcg-runtime.bc
+    COMMAND ${BC_CLANG} ${CMAKE_CURRENT_SOURCE_DIR}/tcg-rt/tcg-runtime-gvec.c -c ${TCG_RUNTIME_BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/tcg-runtime-gvec.bc
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tcg-rt/tcg-runtime.c ${CMAKE_CURRENT_SOURCE_DIR}/tcg-rt/tcg-runtime-gvec.c
 )
 
@@ -103,7 +108,7 @@ add_custom_target(
 set(TEST_HELPERS_BC ${CMAKE_CURRENT_BINARY_DIR}/check-tcg-llvm-helpers.bc)
 add_custom_command(
     OUTPUT ${TEST_HELPERS_BC}
-    COMMAND clang-19 -c -emit-llvm -O1 -DTARGET_LONG_BITS=${TARGET_LONG_BITS}
+    COMMAND ${BC_CLANG} -c -emit-llvm -O1 -DTARGET_LONG_BITS=${TARGET_LONG_BITS}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/check-tcg-llvm-helpers.c -o ${TEST_HELPERS_BC}
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/check-tcg-llvm-helpers.c
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/check-tcg-llvm.h

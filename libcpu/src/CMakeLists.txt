@@ -56,12 +56,19 @@ separate_arguments(BC_INC_DIRS)
 set(BC_OPT_FLAGS -Oz -mllvm -inline-threshold=50)
 set(BC_FLAGS ${CARGS_LIST} -Wno-unused-function ${BC_OPT_FLAGS} -DSYMBEX_LLVM_LIB -march=x86-64 -emit-llvm ${BC_INC_DIRS} -fno-slp-vectorize -fno-tree-vectorize)
 
+# The bitcode must be produced by LLVM 19 tools. Distributions name them differently
+# (clang-19 on Debian/Ubuntu, clang19 on FreeBSD), so look them up next to the configured compiler.
+get_filename_component(BC_TOOLS_HINT "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(BC_CLANG NAMES clang-19 clang19 clang HINTS ${BC_TOOLS_HINT} REQUIRED)
+find_program(BC_LLVM_LINK NAMES llvm-link-19 llvm-link19 llvm-link HINTS ${BC_TOOLS_HINT} REQUIRED)
+find_program(BC_LLVM_DIS NAMES llvm-dis-19 llvm-dis19 llvm-dis HINTS ${BC_TOOLS_HINT} REQUIRED)
+
 add_custom_target(
     op_helper_bc ALL
-    clang-19 ${CMAKE_CURRENT_SOURCE_DIR}/target-i386/op_helper.c -c ${BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/op_helper-org.bc
-    COMMAND clang-19 ${CMAKE_CURRENT_SOURCE_DIR}/accel/cputlb.c -c ${BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/cputlb.bc
-    COMMAND llvm-link-19 ${CMAKE_CURRENT_BINARY_DIR}/op_helper-org.bc ${CMAKE_CURRENT_BINARY_DIR}/cputlb.bc ${LIBTCG_DIR}/src/softfloat.bc ${LIBTCG_DIR}/src/tcg-runtime.bc ${LIBTCG_DIR}/src/tcg-runtime-gvec.bc -o ${CMAKE_CURRENT_BINARY_DIR}/op_helper.bc
-    COMMAND ${CMAKE_COMMAND} -DLLVM_DIS=llvm-dis-19 -DBITCODE=${CMAKE_CURRENT_BINARY_DIR}/op_helper.bc -P ${CMAKE_CURRENT_SOURCE_DIR}/check-no-inline-asm.cmake
+    ${BC_CLANG} ${CMAKE_CURRENT_SOURCE_DIR}/target-i386/op_helper.c -c ${BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/op_helper-org.bc
+    COMMAND ${BC_CLANG} ${CMAKE_CURRENT_SOURCE_DIR}/accel/cputlb.c -c ${BC_FLAGS} -o ${CMAKE_CURRENT_BINARY_DIR}/cputlb.bc
+    COMMAND ${BC_LLVM_LINK} ${CMAKE_CURRENT_BINARY_DIR}/op_helper-org.bc ${CMAKE_CURRENT_BINARY_DIR}/cputlb.bc ${LIBTCG_DIR}/src/softfloat.bc ${LIBTCG_DIR}/src/tcg-runtime.bc ${LIBTCG_DIR}/src/tcg-runtime-gvec.bc -o ${CMAKE_CURRENT_BINARY_DIR}/op_helper.bc
+    COMMAND ${CMAKE_COMMAND} -DLLVM_DIS=${BC_LLVM_DIS} -DBITCODE=${CMAKE_CURRENT_BINARY_DIR}/op_helper.bc -P ${CMAKE_CURRENT_SOURCE_DIR}/check-no-inline-asm.cmake
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/target-i386/op_helper.c ${CMAKE_CURRENT_SOURCE_DIR}/accel/cputlb.c
 )
 
