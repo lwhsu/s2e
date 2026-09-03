@@ -4,6 +4,7 @@ test:
     targets:
         - linux32-basic15-no-tb-flush
         - linux64-basic15-no-tb-flush
+        - freebsd64-basic15-no-tb-flush
 
     build-options:
         post-project-generation-script: fix-config.sh

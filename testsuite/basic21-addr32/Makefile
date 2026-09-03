@@ -22,6 +22,7 @@ TARGET=basic21-addr32
 SOURCE=main.c
 
 GCC_LINUX=gcc
+CC_FREEBSD=cc
 
 # The test needs its data below 4 GB.
 CFLAGS:=-O0 -g -Wall -std=gnu99 -no-pie -fno-pie $(CFLAGS)
@@ -29,7 +30,15 @@ CFLAGS:=-O0 -g -Wall -std=gnu99 -no-pie -fno-pie $(CFLAGS)
 linux64-$(TARGET): $(SOURCE)
 	$(GCC_LINUX) -m64 $(CFLAGS) -o "$@" "$^"
 
+freebsd64-$(TARGET): $(SOURCE)
+	$(CC_FREEBSD) -m64 $(CFLAGS) -o "$@" "$^"
+
+# Only the targets the host toolchain can build
+ifeq ($(shell uname -s),FreeBSD)
+TARGETS=freebsd64-$(TARGET)
+else
 TARGETS=linux64-$(TARGET)
+endif
 
 all: $(TARGETS)
 clean:

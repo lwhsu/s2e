@@ -4,4 +4,5 @@ test:
     targets:
         - linux32-basic13-smc
         - linux64-basic13-smc
+        - freebsd64-basic13-smc
 

@@ -22,6 +22,7 @@ TARGET=basic16-plugin-tb-flush
 SOURCE=main.c
 
 GCC_LINUX=gcc
+CC_FREEBSD=cc
 
 CFLAGS:=-O0 -g -Wall -std=gnu99 -mno-red-zone $(CFLAGS)
 
@@ -31,7 +32,15 @@ linux64-$(TARGET): $(SOURCE)
 linux32-$(TARGET): $(SOURCE)
 	$(GCC_LINUX) -m32 $(CFLAGS) -o "$@" "$^"
 
+freebsd64-$(TARGET): $(SOURCE)
+	$(CC_FREEBSD) -m64 $(CFLAGS) -o "$@" "$^"
+
+# Only the targets the host toolchain can build
+ifeq ($(shell uname -s),FreeBSD)
+TARGETS=freebsd64-$(TARGET)
+else
 TARGETS=linux64-$(TARGET) linux32-$(TARGET)
+endif
 
 all: $(TARGETS)
 clean:

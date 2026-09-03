@@ -3,3 +3,4 @@ test:
 
     targets:
         - linux64-basic21-addr32
+        - freebsd64-basic21-addr32

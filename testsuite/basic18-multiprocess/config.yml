@@ -9,3 +9,4 @@ test:
         - windows32-basic18-multiprocess.exe
         - linux32-basic18-multiprocess
         - linux64-basic18-multiprocess
+        - freebsd64-basic18-multiprocess

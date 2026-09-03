@@ -4,6 +4,7 @@ test:
     targets:
         - linux32-basic24-mmio-store
         - linux64-basic24-mmio-store
+        - freebsd64-basic24-mmio-store
 
     build-options:
         post-project-generation-script: fix-config.sh

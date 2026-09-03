@@ -31,7 +31,12 @@ linux64-$(TARGET): $(SOURCE)
 linux32-$(TARGET): $(SOURCE)
 	$(GCC_LINUX) -m32 $(CFLAGS) -o "$@" "$^"
 
+# The test uses Linux interfaces: other hosts can only run binaries that were built on Linux
+ifeq ($(shell uname -s),FreeBSD)
+TARGETS=
+else
 TARGETS=linux64-$(TARGET) linux32-$(TARGET)
+endif
 
 all: $(TARGETS)
 clean:

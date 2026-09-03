@@ -9,7 +9,7 @@ PROJECT_NAME="$(basename $PROJECT_DIR)"
 # The io sync case reads an I/O port with ioperm(), which needs root, so the
 # target runs with sudo. s2e.so is not preloaded, the test does not use it.
 if echo $PROJECT_NAME | grep -q linux; then
-sed -i 's|LD_PRELOAD="${S2E_SO}" "${TARGET}"|sudo "${TARGET}"|' "$PROJECT_DIR/bootstrap.sh"
+sed -i.bak 's|LD_PRELOAD="${S2E_SO}" "${TARGET}"|sudo "${TARGET}"|' "$PROJECT_DIR/bootstrap.sh" && rm -f "$PROJECT_DIR/bootstrap.sh.bak"
 grep -q 'sudo "${TARGET}"' "$PROJECT_DIR/bootstrap.sh"
 fi
 
