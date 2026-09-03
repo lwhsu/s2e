@@ -240,7 +240,8 @@ template <typename EhdrT, typename PhdrT> bool ELFFile<EhdrT, PhdrT>::initialize
 
     std::vector<uint64_t> addresses;
     uint64_t imageSize = 0;
-    PhdrT *phdr = getPhdr(m_elf);
+    // FreeBSD's libelf aborts in elf64_getphdr() when the file has no program headers
+    PhdrT *phdr = numPhdrs > 0 ? getPhdr(m_elf) : nullptr;
 
     for (unsigned i = 0; i < numPhdrs; ++i, ++phdr) {
         SectionDescriptor sd;
