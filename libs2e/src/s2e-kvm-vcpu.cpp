@@ -381,11 +381,22 @@ void VCPU::coroutineFcn(void *opaque) {
 /// The client gets the same result as when a signal interrupts KVM_RUN
 /// and terminates when it handles the signal.
 ///
+/// The client calls KVM_RUN again after EINTR until its main thread stops the
+/// vcpu. Only the first call sends the signal, because the main thread makes
+/// little progress while new signals keep arriving. The next calls sleep, so
+/// that the main thread can run.
+///
 /// \return the return value of the ioctl
 ///
 int VCPU::interrupt_exiting_process() {
     m_cpuBuffer->exit_reason = KVM_EXIT_INTR;
-    kill(getpid(), SIGTERM);
+
+    if (!m_sigterm_sent) {
+        m_sigterm_sent = true;
+        kill(getpid(), SIGTERM);
+    } else {
+        usleep(1000);
+    }
 
     // This must be set at the very end, because syscalls might overwrite errno
     errno = EINTR;

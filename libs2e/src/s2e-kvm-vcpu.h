@@ -100,6 +100,9 @@ private:
     // XXX: do we need this? Looks unused
     bool m_signalPending = false;
 
+    // Set once the process got SIGTERM from interrupt_exiting_process.
+    bool m_sigterm_sent = false;
+
     VirtualApic m_vapic;
 
     volatile bool m_inKvmRun = false;
