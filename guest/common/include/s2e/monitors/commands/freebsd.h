@@ -33,7 +33,7 @@ extern "C" {
 /// The layout mirrors the Linux monitor commands where it makes sense so that
 /// the host-side code can share helpers (e.g., the program header descriptors).
 
-#define S2E_FREEBSDMON_COMMAND_VERSION 0x202609031900ULL // date +%Y%m%d%H%M
+#define S2E_FREEBSDMON_COMMAND_VERSION 0x202609041000ULL // date +%Y%m%d%H%M
 
 enum S2E_FREEBSDMON_COMMANDS {
     FREEBSD_INIT,
@@ -59,25 +59,27 @@ struct S2E_FREEBSDMON_COMMAND_INIT {
     uint64_t freebsd_version; // __FreeBSD_version
     uint64_t page_size;
 
-    uint64_t pcpu_curthread;      // offsetof(struct pcpu, pc_curthread)
-    uint64_t thread_proc;         // offsetof(struct thread, td_proc)
-    uint64_t thread_tid;          // offsetof(struct thread, td_tid)
-    uint64_t thread_kstack;       // offsetof(struct thread, td_kstack)
-    uint64_t thread_kstack_pages; // offsetof(struct thread, td_kstack_pages)
-    uint64_t proc_pid;            // offsetof(struct proc, p_pid)
-    uint64_t proc_comm;           // offsetof(struct proc, p_comm)
-    uint64_t proc_comm_size;      // sizeof(((struct proc *) 0)->p_comm)
-    uint64_t proc_vmspace;        // offsetof(struct proc, p_vmspace)
-    uint64_t vmspace_maxsaddr;    // offsetof(struct vmspace, vm_maxsaddr)
-    uint64_t vmspace_stacktop;    // offsetof(struct vmspace, vm_stacktop)
-    uint64_t vmspace_map;         // offsetof(struct vmspace, vm_map)
-    uint64_t map_header;          // offsetof(struct vm_map, header)
-    uint64_t map_entry_left;      // offsetof(struct vm_map_entry, left)
-    uint64_t map_entry_right;     // offsetof(struct vm_map_entry, right)
-    uint64_t map_entry_start;     // offsetof(struct vm_map_entry, start)
-    uint64_t map_entry_end;       // offsetof(struct vm_map_entry, end)
-    uint64_t map_entry_eflags;    // offsetof(struct vm_map_entry, eflags)
-    uint64_t map_entry_guard;     // MAP_ENTRY_GUARD
+    uint64_t pcpu_curthread;       // offsetof(struct pcpu, pc_curthread)
+    uint64_t thread_proc;          // offsetof(struct thread, td_proc)
+    uint64_t thread_tid;           // offsetof(struct thread, td_tid)
+    uint64_t thread_kstack;        // offsetof(struct thread, td_kstack)
+    uint64_t thread_kstack_pages;  // offsetof(struct thread, td_kstack_pages)
+    uint64_t proc_pid;             // offsetof(struct proc, p_pid)
+    uint64_t proc_comm;            // offsetof(struct proc, p_comm)
+    uint64_t proc_comm_size;       // sizeof(((struct proc *) 0)->p_comm)
+    uint64_t proc_vmspace;         // offsetof(struct proc, p_vmspace)
+    uint64_t vmspace_maxsaddr;     // offsetof(struct vmspace, vm_maxsaddr)
+    uint64_t vmspace_stacktop;     // offsetof(struct vmspace, vm_stacktop)
+    uint64_t vmspace_map;          // offsetof(struct vmspace, vm_map)
+    uint64_t map_header;           // offsetof(struct vm_map, header)
+    uint64_t map_entry_left;       // offsetof(struct vm_map_entry, left)
+    uint64_t map_entry_right;      // offsetof(struct vm_map_entry, right)
+    uint64_t map_entry_start;      // offsetof(struct vm_map_entry, start)
+    uint64_t map_entry_end;        // offsetof(struct vm_map_entry, end)
+    uint64_t map_entry_eflags;     // offsetof(struct vm_map_entry, eflags)
+    uint64_t map_entry_guard;      // MAP_ENTRY_GUARD
+    uint64_t map_entry_stack_gap;  // MAP_ENTRY_STACK_GAP
+    uint64_t map_entry_grows_down; // MAP_ENTRY_GROWS_DOWN
 } __attribute__((packed));
 
 struct S2E_FREEBSDMON_COMMAND_MEMORY_MAP {
