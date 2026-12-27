@@ -1209,7 +1209,20 @@ static bool victim_tlb_hit(CPUState *cpu, size_t mmu_idx, size_t index, MMUAcces
     return false;
 }
 
+/* S2E: defined in cputlb-symbex.c.inc for the builds where KLEE can repeat a call to these functions */
+#if defined(CONFIG_SYMBEX) && defined(CONFIG_SYMBEX_MP) && !defined(SYMBEX_LLVM_LIB)
+static CPUTLBEntryFull *se_tlb_refresh(CPUState *cpu, CPUTLBEntryFull *full, vaddr addr, int size, MMUAccessType type,
+                                       uintptr_t ra);
+#else
+static inline CPUTLBEntryFull *se_tlb_refresh(CPUState *cpu, CPUTLBEntryFull *full, vaddr addr, int size,
+                                              MMUAccessType type, uintptr_t ra) {
+    return full;
+}
+#endif
+
 SE_NATIVE void notdirty_write(CPUState *cpu, vaddr mem_vaddr, unsigned size, CPUTLBEntryFull *full, uintptr_t retaddr) {
+    full = se_tlb_refresh(cpu, full, mem_vaddr, size, MMU_DATA_STORE, retaddr); /* S2E: see cputlb-symbex.c.inc */
+
     ram_addr_t ram_addr = mem_vaddr + full->xlat_offset;
 
     trace_memory_notdirty_write_access(mem_vaddr, ram_addr, size);
@@ -1861,6 +1874,8 @@ SE_NATIVE uint64_t do_ld_mmio_beN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t
 
     tcg_debug_assert(size > 0 && size <= 8);
 
+    full = se_tlb_refresh(cpu, full, addr, size, type, ra); /* S2E: see cputlb-symbex.c.inc */
+
     /* S2E: a RAM page that natively executed code cannot access directly is
        routed here by se_mmu_resolve() and accessed through libs2ecore. */
     if (se_ram_ld_beN(cpu, full, &ret_be, addr, size, mmu_idx)) {
@@ -1882,6 +1897,8 @@ SE_NATIVE Int128 do_ld16_mmio_beN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t
     uint64_t a, b;
 
     tcg_debug_assert(size > 8 && size <= 16);
+
+    full = se_tlb_refresh(cpu, full, addr, size, MMU_DATA_LOAD, ra); /* S2E: see cputlb-symbex.c.inc */
 
     /* S2E: a RAM page that natively executed code cannot access directly is
        routed here by se_mmu_resolve() and accessed through libs2ecore. */
@@ -2348,6 +2365,8 @@ SE_NATIVE uint64_t do_st_mmio_leN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t
 
     tcg_debug_assert(size > 0 && size <= 8);
 
+    full = se_tlb_refresh(cpu, full, addr, size, MMU_DATA_STORE, ra); /* S2E: see cputlb-symbex.c.inc */
+
     /* S2E: a RAM page that natively executed code cannot access directly is
        routed here by se_mmu_resolve() and accessed through libs2ecore. */
     if (se_ram_st_leN(cpu, full, &val_le, addr, size, mmu_idx)) {
@@ -2368,6 +2387,8 @@ SE_NATIVE uint64_t do_st16_mmio_leN(CPUState *cpu, CPUTLBEntryFull *full, Int128
     hwaddr mr_offset;
 
     tcg_debug_assert(size > 8 && size <= 16);
+
+    full = se_tlb_refresh(cpu, full, addr, size, MMU_DATA_STORE, ra); /* S2E: see cputlb-symbex.c.inc */
 
     /* S2E: a RAM page that natively executed code cannot access directly is
        routed here by se_mmu_resolve() and accessed through libs2ecore. */
