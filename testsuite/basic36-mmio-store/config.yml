@@ -1,0 +1,9 @@
+test:
+    description: "Checks that storing a symbolic value to a device register works in every forked state"
+
+    targets:
+        - linux32-basic36-mmio-store
+        - linux64-basic36-mmio-store
+
+    build-options:
+        post-project-generation-script: fix-config.sh
