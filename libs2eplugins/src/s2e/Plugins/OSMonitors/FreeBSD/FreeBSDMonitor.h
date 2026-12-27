@@ -113,6 +113,7 @@ private:
     bool isInKernelMode(S2EExecutionState *state) const;
     bool getCurrentThread(S2EExecutionState *state, uint64_t &thread) const;
     bool getCurrentProc(S2EExecutionState *state, uint64_t &proc) const;
+    bool getCurrentIds(S2EExecutionState *state, uint64_t &pid, uint64_t &tid);
 
     void onPrivilegeChange(S2EExecutionState *state, unsigned previous, unsigned current);
     void checkTaskSwitch(S2EExecutionState *state);

@@ -43,13 +43,15 @@ S2E_DEFINE_PLUGIN(FreeBSDMonitor, "Monitor for FreeBSD guests (s2e.ko and s2e.so
 
 namespace {
 
-///
-/// The thread that was running the last time the monitor looked, per state.
-/// Used to emit onProcessOrThreadSwitch without a context switch hook.
-///
 class FreeBSDMonitorState : public PluginState {
 public:
+    /// The thread that was running when the monitor last emitted onProcessOrThreadSwitch
     uint64_t m_lastThread = 0;
+
+    /// The thread that m_pid and m_tid belong to, 0 when they are out of date
+    uint64_t m_idsThread = 0;
+    uint64_t m_pid = 0;
+    uint64_t m_tid = 0;
 
     /// Loaded kernel modules, by runtime address
     std::map<uint64_t, ModuleDescriptor> m_klds;
@@ -124,11 +126,16 @@ void FreeBSDMonitor::initialize() {
 /// with the previous one whenever the CPU returns to user mode.
 ///
 void FreeBSDMonitor::onPrivilegeChange(S2EExecutionState *state, unsigned previous, unsigned current) {
-    if (current != 3 || !m_guestInitialized) {
+    if (!m_guestInitialized) {
         return;
     }
 
-    checkTaskSwitch(state);
+    DECLARE_PLUGINSTATE(FreeBSDMonitorState, state);
+    plgState->m_idsThread = 0;
+
+    if (current == 3) {
+        checkTaskSwitch(state);
+    }
 }
 
 void FreeBSDMonitor::checkTaskSwitch(S2EExecutionState *state) {
@@ -216,22 +223,49 @@ bool FreeBSDMonitor::getCurrentProc(S2EExecutionState *state, uint64_t &proc) co
     return readGuestPointer(state, thread + m_init.thread_proc, proc) && isKernelPointer(proc);
 }
 
-uint64_t FreeBSDMonitor::getPid(S2EExecutionState *state) {
-    uint64_t proc;
-    uint32_t pid;
-    if (!getCurrentProc(state, proc) || !readGuestInt32(state, proc + m_init.proc_pid, pid)) {
-        return -1;
+///
+/// Returns the pid and the tid of the current thread.
+///
+/// Some plugins ask for the pid on every translation block, and each guest
+/// memory access walks the page tables. The ids are therefore kept until the
+/// next privilege change, see onPrivilegeChange(). User mode code cannot switch
+/// to another thread without one. The kernel can, so in kernel mode the current
+/// thread is read each time and compared with the thread of the ids.
+///
+bool FreeBSDMonitor::getCurrentIds(S2EExecutionState *state, uint64_t &pid, uint64_t &tid) {
+    DECLARE_PLUGINSTATE(FreeBSDMonitorState, state);
+
+    uint64_t thread = plgState->m_idsThread;
+    if ((!thread || isInKernelMode(state)) && !getCurrentThread(state, thread)) {
+        return false;
     }
-    return pid;
+
+    if (thread != plgState->m_idsThread) {
+        uint64_t proc;
+        uint32_t procPid, threadTid;
+        if (!getCurrentProc(state, proc) || !readGuestInt32(state, proc + m_init.proc_pid, procPid) ||
+            !readGuestInt32(state, thread + m_init.thread_tid, threadTid)) {
+            return false;
+        }
+
+        plgState->m_idsThread = thread;
+        plgState->m_pid = procPid;
+        plgState->m_tid = threadTid;
+    }
+
+    pid = plgState->m_pid;
+    tid = plgState->m_tid;
+    return true;
+}
+
+uint64_t FreeBSDMonitor::getPid(S2EExecutionState *state) {
+    uint64_t pid, tid;
+    return getCurrentIds(state, pid, tid) ? pid : -1;
 }
 
 uint64_t FreeBSDMonitor::getTid(S2EExecutionState *state) {
-    uint64_t thread;
-    uint32_t tid;
-    if (!getCurrentThread(state, thread) || !readGuestInt32(state, thread + m_init.thread_tid, tid)) {
-        return -1;
-    }
-    return tid;
+    uint64_t pid, tid;
+    return getCurrentIds(state, pid, tid) ? tid : -1;
 }
 
 ///
