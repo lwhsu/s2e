@@ -160,6 +160,38 @@ static inline void se_mmu_resolve(CPUState *cpu, MMULookupLocals *l, MMUAccessTy
     se_mmu_resolve_page(&l->page[1], type);
 }
 
+/*
+ * Returns the TLB entry of a page for the native functions that the bitcode
+ * calls with a pointer to it (SE_NATIVE).
+ *
+ * When an argument of such a call is symbolic, KLEE forks the state for each
+ * of its values, and the forked state repeats the call with the same pointer
+ * once it is active (callExternalFunction() in KLEE's Executor.cpp).
+ * S2EExecutor::doStateSwitch() has flushed the TLB by then, and the entry may
+ * describe another page. This function translates the address again in that
+ * case. The forked state has not run since mmu_lookup(), so the translation
+ * does not fault. The page keeps its place in the table, so the pointers that
+ * the bitcode holds are valid again too.
+ *
+ * @param full the entry that mmu_lookup() found
+ * @param addr the address of the access, in the page of the entry
+ */
+static CPUTLBEntryFull *se_tlb_refresh(CPUState *cpu, CPUTLBEntryFull *full, vaddr addr, int size, MMUAccessType type,
+                                       uintptr_t ra) {
+    int mmu_idx = 0;
+
+    while (full != &cpu->neg.tlb.d[mmu_idx].fulltlb[tlb_index(cpu, mmu_idx, addr)]) {
+        ++mmu_idx;
+        assert(mmu_idx < NB_MMU_MODES);
+    }
+
+    if (!tlb_hit(tlb_read_idx(tlb_entry(cpu, mmu_idx, addr), type), addr)) {
+        tlb_fill_align(cpu, addr, type, mmu_idx, 0, size, false, ra);
+    }
+
+    return full;
+}
+
 /* Returns the address of a guest byte in the guest RAM as QEMU mapped it.
    KLEE binds the object of the page at this address, and libs2ecore takes it
    as argument. haddr is a different address: it points into the concrete
@@ -274,6 +306,8 @@ static inline void se_mmu_resolve(CPUState *cpu, MMULookupLocals *l, MMUAccessTy
  */
 static uint64_t se_hw_ld_beN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t ret_be, vaddr addr, int size, int mmu_idx,
                              MMUAccessType type, uintptr_t ra, const uint8_t *haddr) {
+    hwaddr paddr = full->phys_addr | (addr & ~TARGET_PAGE_MASK);
+
     if (full->slow_flags[type] & TLB_MMIO) {
         ret_be = do_ld_mmio_beN(cpu, full, ret_be, addr, size, mmu_idx, type, ra);
         if (type == MMU_INST_FETCH) {
@@ -288,7 +322,7 @@ static uint64_t se_hw_ld_beN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t ret_
     /* The handler converts the bytes to the guest byte order that the plugins
        use, and only when a plugin takes the access. Doing it here would put
        the symbolic bytes of every other access through a byte swap and back. */
-    return tcg_llvm_trace_mmio_access(full->phys_addr | (addr & ~TARGET_PAGE_MASK), ret_be, size, 0);
+    return tcg_llvm_trace_mmio_access(paddr, ret_be, size, 0);
 }
 
 /*
@@ -305,6 +339,7 @@ static uint64_t se_hw_ld_beN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t ret_
  */
 static uint64_t se_hw_st_leN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t val_le, vaddr addr, int size, int mmu_idx,
                              uintptr_t ra, uint8_t *haddr) {
+    hwaddr paddr = full->phys_addr | (addr & ~TARGET_PAGE_MASK);
     uint64_t value_le = size == 8 ? val_le : val_le & ((1ull << (size * 8)) - 1);
     int flags = full->slow_flags[MMU_DATA_STORE];
 
@@ -319,7 +354,7 @@ static uint64_t se_hw_st_leN(CPUState *cpu, CPUTLBEntryFull *full, uint64_t val_
         }
     }
 
-    tcg_llvm_trace_mmio_access(full->phys_addr | (addr & ~TARGET_PAGE_MASK), value_le, size, 1);
+    tcg_llvm_trace_mmio_access(paddr, value_le, size, 1);
     return val_le;
 }
 
