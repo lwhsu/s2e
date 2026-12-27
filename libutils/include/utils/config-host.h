@@ -44,10 +44,16 @@
 // _GNU_SOURCE, which libutils/src/CMakeLists.txt defines as upstream meson does.
 #define CONFIG_PTHREAD_SETNAME_NP_W_TID 1
 #define CONFIG_PTHREAD_GETNAME_NP       1
-#define CONFIG_PTHREAD_AFFINITY_NP      1
+
+// qemu-thread-posix.c sets the affinity with glibc's cpu_set_t interface.
+#ifdef __linux__
+#define CONFIG_PTHREAD_AFFINITY_NP 1
+#endif
 
 // malloc_trim is glibc; rcu.c uses it to return freed memory to the OS.
+#ifdef __linux__
 #define CONFIG_MALLOC_TRIM 1
+#endif
 
 // Upstream sets these from meson's host_os; every supported host is POSIX.
 // utils/futex.h keys HAVE_FUTEX on CONFIG_LINUX.
